@@ -362,6 +362,10 @@ const STRINGS: Record<string, Record<string, string>> = {
     "zh-cn": "笔记包含 {total} 个附件但 R2 未配置，附件使用本地路径。",
     en: "Note contains {total} attachments but R2 is not configured. Attachments will use local paths.",
   },
+  "attachment_not_found": {
+    "zh-cn": "无法解析附件，已跳过上传：{path}",
+    en: "Could not resolve attachment, skipped upload: {path}",
+  },
   "img_upload_failed": {
     "zh-cn": "附件上传失败：",
     en: "Failed to upload attachment: ",

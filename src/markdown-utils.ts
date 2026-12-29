@@ -60,33 +60,12 @@ export function extractImages(content: string): ImageRef[] {
 export function resolveImageFile(
   imagePath: string,
   noteFile: TFile,
-  vault: Vault
+  metadataCache: {
+    getFirstLinkpathDest: (linktext: string, sourcePath: string) => TFile | null;
+  }
 ): TFile | null {
-  // Try as absolute path from vault root
-  let file = vault.getAbstractFileByPath(imagePath);
-  if (file instanceof TFile) return file;
-
-  // Try relative to the note's directory
-  const noteDir = noteFile.parent?.path ?? "";
-  if (noteDir) {
-    const relativePath = `${noteDir}/${imagePath}`;
-    file = vault.getAbstractFileByPath(relativePath);
-    if (file instanceof TFile) return file;
-  }
-
-  // Try in the vault root
-  file = vault.getAbstractFileByPath(imagePath.replace(/^.*\//, ""));
-  if (file instanceof TFile) return file;
-
-  // Try common attachment folders
-  for (const prefix of ["attachments", "images", "assets", "media"]) {
-    file = vault.getAbstractFileByPath(
-      `${prefix}/${imagePath.replace(/^.*\//, "")}`
-    );
-    if (file instanceof TFile) return file;
-  }
-
-  return null;
+  // Resolve exactly as Obsidian does, without guessing attachment directories.
+  return metadataCache.getFirstLinkpathDest(imagePath, noteFile.path);
 }
 
 /**

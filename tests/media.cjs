@@ -26,7 +26,7 @@ function load(name) {
   const settings = {xmlrpcUrl:'https://blog.test',username:'test',password:'test',fieldMapping:{dateCreated:'date'},fieldRequired:{},slugDateFormat:'YYYYMMDD',useImageHost:true,imageHostType:'r2',r2AccountId:'test',r2AccessKeyId:'test',r2SecretAccessKey:'test',r2Bucket:'test',r2PublicUrlPrefix:'https://cdn.test',r2PathPrefix:'media',imageCache:{'clip.mp4':'https://old.test/clip.mp4','sound.mp3':'https://old.test/sound.mp3'}};
   const vault = {read:async()=>text,readBinary:async()=>new Uint8Array([1,2,3]).buffer,getAbstractFileByPath:n=>files.find(f=>f.path===n)};
   let saved = 0;
-  const service = new (load('publish-service').PublishService)({},vault,{getFileCache:()=>null},()=>settings,async()=>{saved++;},async()=>{});
+  const service = new (load('publish-service').PublishService)({},vault,{getFileCache:()=>null,getFirstLinkpathDest:(link,source)=>{assert.equal(source,'note.md'); return files.find(f=>f.path===link) || null;}},()=>settings,async()=>{saved++;},async()=>{});
   await service.publish(new TFile('note.md'));
   assert.equal(requests.length,4); assert.equal(posts.length,1); assert.equal(saved,1);
   assert.deepEqual(requests.map(r=>r.contentType),['video/mp4','audio/mpeg','image/png','application/pdf']);
@@ -40,5 +40,24 @@ function load(name) {
   await service.publish(new TFile('note.md')); assert.equal(requests.length,5); assert.equal(settings.imageCache['media-v2:clip.mp4'],undefined); assert.ok(notices.some(n=>n.includes('simulated network failure')));
   fail=false;
   await service.publish(new TFile('note.md')); assert.equal(requests.length,6); assert.ok(settings.imageCache['media-v2:clip.mp4']);
+  const secret = new TFile('secret.mp4');
+  files.push(secret);
+  settings.cutoffSections = 'PrivateNote';
+  text += '\n## PrivateNote\n![[secret.mp4]]';
+  const beforePrivate = requests.length;
+  await service.publish(new TFile('note.md'));
+  assert.equal(requests.length, beforePrivate);
+  assert.equal(settings.imageCache['media-v2:secret.mp4'], undefined);
+  assert.ok(!posts.at(-1).description.includes('PrivateNote'));
+  assert.ok(!posts.at(-1).description.includes('secret.mp4'));
+  text = text.split('\n## PrivateNote')[0] + '\n![[missing/secret.mp4]]';
+  await service.publish(new TFile('note.md'));
+  assert.equal(requests.length, beforePrivate);
+  assert.ok(notices.some(n => n.includes('missing/secret.mp4')));
+  let resolved;
+  assert.equal(utils.resolveImageFile('folder/photo.png', new TFile('note.md'), {
+    getFirstLinkpathDest: (link, source) => { resolved = [link, source]; return null; },
+  }), null);
+  assert.deepEqual(resolved, ['folder/photo.png', 'note.md']);
   console.log('PASS: publish pipeline, signed R2 requests and MIME, mixed media output, code protection, legacy cache migration, cache reuse, failed upload retry');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -218,8 +218,17 @@ export class PublishService {
 
     try {
       // Step 1: Extract and upload images
-      let processedContent = content;
-      const images = extractImages(content);
+      let processedContent = this.stripFrontmatter(content);
+    // Step 1.6: Strip cutoff sections (Draft, ChangeLog, PrivateNote, etc.)
+    if (settings.cutoffSections) {
+      const sections = settings.cutoffSections
+        .split(/[,，]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      processedContent = stripCutoffSections(processedContent, sections);
+    }
+
+      const images = extractImages(processedContent);
     let imgStats: { total: number; cached: number; uploaded: number } = {
       total: 0, cached: 0, uploaded: 0,
     };
@@ -240,8 +249,11 @@ export class PublishService {
         let uploadedCount = 0;
 
         for (const img of images) {
-          const imgFile = resolveImageFile(img.path, noteFile, this.vault);
-          if (!imgFile) continue;
+          const imgFile = resolveImageFile(img.path, noteFile, this.metadataCache);
+          if (!imgFile) {
+            new Notice(t("attachment_not_found", { path: img.path }));
+            continue;
+          }
           imgStats.total++;
 
           // Check cache by vault-relative path
@@ -278,7 +290,7 @@ export class PublishService {
         }
 
         if (imgStats.uploaded > 0 || imgStats.cached > 0) {
-          processedContent = replaceImageUrls(content, urlMap);
+          processedContent = replaceImageUrls(processedContent, urlMap);
         }
       } else if (settings.useImageHost) {
         // External image host is enabled but not configured
@@ -302,15 +314,6 @@ export class PublishService {
         titleKey: fm.title || "title",
         urlTemplate: settings.linkUrlTemplate,
       });
-    }
-
-    // Step 1.6: Strip cutoff sections (Draft, ChangeLog, PrivateNote, etc.)
-    if (settings.cutoffSections) {
-      const sections = settings.cutoffSections
-        .split(/[,，]/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      processedContent = stripCutoffSections(processedContent, sections);
     }
 
     // Strip frontmatter for the published content
